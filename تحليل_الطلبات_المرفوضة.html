@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تحليل الطلبات المرفوضة</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #fff;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 30px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .header p {
+            color: #a0a0a0;
+            font-size: 1.1em;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(145deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+            border-radius: 20px;
+            padding: 25px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+        
+        .stat-card .icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+        
+        .stat-card .number {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .label {
+            color: #a0a0a0;
+            font-size: 1em;
+        }
+        
+        .stat-card.total .number { color: #00d4ff; }
+        .stat-card.areas .number { color: #ff6b6b; }
+        .stat-card.products .number { color: #4ecdc4; }
+        .stat-card.reasons .number { color: #ffd93d; }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        
+        .chart-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            padding: 25px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .chart-card h3 {
+            margin-bottom: 20px;
+            color: #fff;
+            font-size: 1.3em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+        
+        .insights-section {
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .insights-section h2 {
+            margin-bottom: 25px;
+            color: #00d4ff;
+            font-size: 1.8em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .insights-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        
+        .insight-card {
+            background: linear-gradient(145deg, rgba(0,212,255,0.1), rgba(123,44,191,0.1));
+            border-radius: 15px;
+            padding: 20px;
+            border-right: 4px solid #00d4ff;
+        }
+        
+        .insight-card h4 {
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+        
+        .insight-card p {
+            color: #d0d0d0;
+            line-height: 1.6;
+        }
+        
+        .insight-card .highlight {
+            color: #ffd93d;
+            font-weight: bold;
+        }
+        
+        .table-section {
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            padding: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+            overflow-x: auto;
+        }
+        
+        .table-section h2 {
+            margin-bottom: 25px;
+            color: #4ecdc4;
+            font-size: 1.8em;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        
+        th, td {
+            padding: 15px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        th {
+            background: rgba(0,212,255,0.2);
+            color: #00d4ff;
+            font-weight: 600;
+        }
+        
+        tr:hover {
+            background: rgba(255,255,255,0.05);
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+        
+        .badge-primary { background: rgba(0,212,255,0.2); color: #00d4ff; }
+        .badge-danger { background: rgba(255,107,107,0.2); color: #ff6b6b; }
+        .badge-warning { background: rgba(255,217,61,0.2); color: #ffd93d; }
+        .badge-success { background: rgba(78,205,196,0.2); color: #4ecdc4; }
+        
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            .header h1 {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 تحليل الطلبات المرفوضة</h1>
+        <p>تقرير تحليلي شامل لحالات رفض الطلبات مع الأسباب والمناطق والمنتجات</p>
+    </div>
+    
+    <div class="stats-grid">
+        <div class="stat-card total">
+            <div class="icon">📦</div>
+            <div class="number">41</div>
+            <div class="label">إجمالي الطلبات المرفوضة</div>
+        </div>
+        <div class="stat-card areas">
+            <div class="icon">📍</div>
+            <div class="number">2</div>
+            <div class="label">المناطق المتأثرة</div>
+        </div>
+        <div class="stat-card products">
+            <div class="icon">🏷️</div>
+            <div class="number">5</div>
+            <div class="label">أنواع المنتجات</div>
+        </div>
+        <div class="stat-card reasons">
+            <div class="icon">❌</div>
+            <div class="number">3</div>
+            <div class="label">أسباب الرفض</div>
+        </div>
+    </div>
+    
+    <div class="charts-grid">
+        <div class="chart-card">
+            <h3>📍 توزيع الطلبات حسب المنطقة</h3>
+            <div class="chart-container">
+                <canvas id="areaChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-card">
+            <h3>🏷️ توزيع الطلبات حسب نوع المنتج</h3>
+            <div class="chart-container">
+                <canvas id="productChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-card">
+            <h3>❌ أسباب رفض الطلبات</h3>
+            <div class="chart-container">
+                <canvas id="reasonChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-card">
+            <h3>📅 توزيع الطلبات حسب التاريخ</h3>
+            <div class="chart-container">
+                <canvas id="dateChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-card">
+            <h3>📊 المنتجات حسب المنطقة</h3>
+            <div class="chart-container">
+                <canvas id="areaProductChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-card">
+            <h3>🔍 أسباب الرفض حسب المنطقة</h3>
+            <div class="chart-container">
+                <canvas id="areaReasonChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="insights-section">
+        <h2>💡 الاستنتاجات والتوصيات</h2>
+        <div class="insights-grid">
+            <div class="insight-card">
+                <h4>🔴 المنطقة الأكثر تأثراً</h4>
+                <p>منطقة <span class="highlight">الأحساء</span> تمثل <span class="highlight">63.4%</span> من إجمالي الطلبات المرفوضة (26 طلب من 41). يجب التركيز على تحسين الخدمة في هذه المنطقة.</p>
+            </div>
+            <div class="insight-card">
+                <h4>📦 المنتج الأكثر رفضاً</h4>
+                <p>منتج <span class="highlight">السجاد</span> يمثل <span class="highlight">75.6%</span> من الطلبات المرفوضة (31 طلب). يحتاج لمراجعة جودة الخدمة أو التوقعات.</p>
+            </div>
+            <div class="insight-card">
+                <h4>❌ السبب الرئيسي للرفض</h4>
+                <p><span class="highlight">إلغاء العميل</span> هو السبب الأول بنسبة <span class="highlight">90.2%</span> (37 من 41). هذا يشير لمشكلة في تجربة العميل أو التوقعات.</p>
+            </div>
+            <div class="insight-card">
+                <h4>📅 الفترة الأكثر رفضاً</h4>
+                <p>الفترة من <span class="highlight">15-17 فبراير</span> شهدت أعلى معدل رفض (15 طلب). قد تكون هناك مشكلة موسمية أو تشغيلية.</p>
+            </div>
+            <div class="insight-card">
+                <h4>🏪 مشكلة DROP ON SHOP</h4>
+                <p>جميع حالات <span class="highlight">DROP ON SHOP</span> (4 حالات) حدثت في الأحساء فقط. يجب مراجعة نقاط البيع في هذه المنطقة.</p>
+            </div>
+            <div class="insight-card">
+                <h4>💼 توصية عامة</h4>
+                <p>التركيز على تحسين <span class="highlight">التواصل مع العملاء</span> قبل التسليم، خاصة لطلبات السجاد في الأحساء، قد يقلل نسبة الإلغاء بشكل كبير.</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="table-section">
+        <h2>📋 جدول تفصيلي: المنتجات × المناطق × الأسباب</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>المنتج</th>
+                    <th>المنطقة</th>
+                    <th>إلغاء العميل</th>
+                    <th>DROP ON SHOP</th>
+                    <th>الإجمالي</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td rowspan="2"><span class="badge badge-primary">سجاد</span></td>
+                    <td>الأحساء</td>
+                    <td>17</td>
+                    <td>3</td>
+                    <td><strong>20</strong></td>
+                </tr>
+                <tr>
+                    <td>الخبر</td>
+                    <td>11</td>
+                    <td>0</td>
+                    <td><strong>11</strong></td>
+                </tr>
+                <tr>
+                    <td rowspan="2"><span class="badge badge-success">بطانيات ومفارش</span></td>
+                    <td>الأحساء</td>
+                    <td>2</td>
+                    <td>0</td>
+                    <td><strong>2</strong></td>
+                </tr>
+                <tr>
+                    <td>الخبر</td>
+                    <td>2</td>
+                    <td>0</td>
+                    <td><strong>2</strong></td>
+                </tr>
+                <tr>
+                    <td rowspan="2"><span class="badge badge-warning">كنب</span></td>
+                    <td>الأحساء</td>
+                    <td>3</td>
+                    <td>0</td>
+                    <td><strong>3</strong></td>
+                </tr>
+                <tr>
+                    <td>الخبر</td>
+                    <td>1</td>
+                    <td>0</td>
+                    <td><strong>1</strong></td>
+                </tr>
+                <tr>
+                    <td><span class="badge badge-danger">أحذية</span></td>
+                    <td>الأحساء</td>
+                    <td>0</td>
+                    <td>1</td>
+                    <td><strong>1</strong></td>
+                </tr>
+                <tr>
+                    <td><span class="badge badge-primary">مراتب</span></td>
+                    <td>الخبر</td>
+                    <td>1</td>
+                    <td>0</td>
+                    <td><strong>1</strong></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    
+    <script>
+        Chart.defaults.color = '#fff';
+        Chart.defaults.borderColor = 'rgba(255,255,255,0.1)';
+        
+        // Area Chart
+        new Chart(document.getElementById('areaChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['الأحساء', 'الخبر'],
+                datasets: [{
+                    data: [26, 15],
+                    backgroundColor: ['#ff6b6b', '#4ecdc4'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+        
+        // Product Chart
+        new Chart(document.getElementById('productChart'), {
+            type: 'bar',
+            data: {
+                labels: ['سجاد', 'بطانيات ومفارش', 'كنب', 'أحذية', 'مراتب'],
+                datasets: [{
+                    label: 'عدد الطلبات',
+                    data: [31, 4, 4, 1, 1],
+                    backgroundColor: ['#00d4ff', '#7b2cbf', '#ffd93d', '#4ecdc4', '#ff6b6b'],
+                    borderRadius: 10
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.1)' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+        
+        // Reason Chart
+        new Chart(document.getElementById('reasonChart'), {
+            type: 'pie',
+            data: {
+                labels: ['إلغاء العميل (CANCELLED)', 'إلغاء العميل (CANCEL)', 'DROP ON SHOP'],
+                datasets: [{
+                    data: [24, 13, 4],
+                    backgroundColor: ['#ff6b6b', '#ffd93d', '#4ecdc4'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+        
+        // Date Chart
+        new Chart(document.getElementById('dateChart'), {
+            type: 'line',
+            data: {
+                labels: ['3/1', '13/2', '14/2', '15/2', '16/2', '17/2', '18/2', '19/2', '20/2', '21/2', '22/2', '23/2', '25/2'],
+                datasets: [{
+                    label: 'عدد الطلبات',
+                    data: [3, 2, 2, 5, 6, 4, 2, 1, 2, 1, 3, 3, 1],
+                    borderColor: '#00d4ff',
+                    backgroundColor: 'rgba(0,212,255,0.2)',
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: '#00d4ff',
+                    pointRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.1)' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+        
+        // Area-Product Chart
+        new Chart(document.getElementById('areaProductChart'), {
+            type: 'bar',
+            data: {
+                labels: ['سجاد', 'بطانيات ومفارش', 'كنب', 'أحذية', 'مراتب'],
+                datasets: [
+                    {
+                        label: 'الأحساء',
+                        data: [20, 2, 3, 1, 0],
+                        backgroundColor: '#ff6b6b',
+                        borderRadius: 5
+                    },
+                    {
+                        label: 'الخبر',
+                        data: [11, 2, 1, 0, 1],
+                        backgroundColor: '#4ecdc4',
+                        borderRadius: 5
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } },
+                scales: {
+                    y: { beginAtZero: true, stacked: false, grid: { color: 'rgba(255,255,255,0.1)' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+        
+        // Area-Reason Chart
+        new Chart(document.getElementById('areaReasonChart'), {
+            type: 'bar',
+            data: {
+                labels: ['الأحساء', 'الخبر'],
+                datasets: [
+                    {
+                        label: 'إلغاء العميل',
+                        data: [22, 15],
+                        backgroundColor: '#ff6b6b',
+                        borderRadius: 5
+                    },
+                    {
+                        label: 'DROP ON SHOP',
+                        data: [4, 0],
+                        backgroundColor: '#ffd93d',
+                        borderRadius: 5
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } },
+                scales: {
+                    y: { beginAtZero: true, stacked: true, grid: { color: 'rgba(255,255,255,0.1)' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
